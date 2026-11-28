@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Food Scanner Dashboard</title>
+<style>
+  :root {
+    --bg: #f5f6f3; --card: #ffffff; --text: #1d2420; --muted: #66706a; --line: #e2e6e0;
+    --accent: #2f6f4e; --good: #1f8a4c; --good-bg: #e3f4ea; --bad: #c2410c; --bad-bg: #fdebe0;
+    --bar: #d9ded8; --protein: #3b82a6; --carbs: #c98a1b; --fat: #b45a8a;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111513; --card: #1a201d; --text: #e8ece9; --muted: #98a39c; --line: #2a322e;
+      --accent: #5fb88a; --good: #5fd08a; --good-bg: #17301f; --bad: #ff9760; --bad-bg: #3a2216;
+      --bar: #2c3430; --protein: #6bb6d8; --carbs: #e0aa44; --fat: #d98ab5;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.45; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 1.35rem; margin: 0; }
+  .status { display: inline-flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--muted); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #999; }
+  .dot.on { background: var(--good); } .dot.off { background: var(--bad); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-top: 16px; }
+  .search { display: flex; gap: 8px; }
+  input[type=text], input[type=number] { font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  input[type=text] { flex: 1; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 10px 16px; cursor: pointer;
+    background: var(--accent); color: #fff; font-weight: 600; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .step { display: flex; align-items: center; gap: 8px; font-size: .75rem; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+  .step b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--accent); color: #fff; font-size: .72rem; letter-spacing: 0; }
+  .section { padding: 16px 0; border-top: 1px solid var(--line); }
+  .section:first-of-type { border-top: 0; padding-top: 0; }
+  .name { font-size: 2rem; font-weight: 700; margin: 0; word-break: break-word; }
+  .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: .85rem; margin-top: 8px; }
+  .badge.good { background: var(--good-bg); color: var(--good); }
+  .badge.bad { background: var(--bad-bg); color: var(--bad); }
+  .meta { color: var(--muted); font-size: .85rem; margin-top: 6px; }
+  .kcal { font-size: 3rem; font-weight: 800; line-height: 1; }
+  .kcal small { font-size: 1rem; font-weight: 500; color: var(--muted); margin-left: 6px; }
+  .portion { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; font-size: .9rem; color: var(--muted); }
+  .portion input { width: 90px; }
+  .macro { margin: 12px 0; }
+  .macro .row { display: flex; justify-content: space-between; font-size: .95rem; }
+  .track { height: 10px; background: var(--bar); border-radius: 999px; overflow: hidden; margin-top: 5px; }
+  .fill { height: 100%; border-radius: 999px; width: 0; transition: width .5s ease; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 14px; }
+  .mini { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .mini span { display: block; font-size: .75rem; color: var(--muted); }
+  .mini strong { font-size: 1.1rem; }
+  dl { margin: 0; display: grid; grid-template-columns: 110px 1fr; gap: 8px 12px; }
+  dt { color: var(--muted); } dd { margin: 0; }
+  .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { background: var(--bg); color: var(--text); border: 1px solid var(--line); font-weight: 500;
+    padding: 6px 12px; border-radius: 999px; font-size: .9rem; }
+  .chip.good { border-color: var(--good); } .chip.bad { border-color: var(--bad); }
+  .note { font-size: .78rem; color: var(--muted); margin-top: 10px; }
+  .err { color: var(--bad); font-size: .9rem; }
+  h2 { font-size: 1rem; margin: 0 0 10px; }
+  @media (max-width: 480px) { .name { font-size: 1.6rem; } .kcal { font-size: 2.4rem; } dl { grid-template-columns: 1fr; gap: 2px; } dt { margin-top: 8px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Food Scanner Dashboard</h1>
+    <span class="status"><span id="dot" class="dot"></span><span id="statusText">Connecting to Firebase...</span></span>
+  </header>
+
+  <div class="card">
+    <div class="search">
+      <input id="q" type="text" placeholder="Look up any food, e.g. banana, pizza, almonds" aria-label="Food name">
+      <button id="go">Look up</button>
+    </div>
+    <p class="note">New scans from your ESP32 project appear here automatically. You can also search by hand.</p>
+  </div>
+
+  <div class="card" id="result" aria-live="polite">
+    <div class="empty">Waiting for a scan... hold a food in front of your laptop camera and press SPACE.</div>
+  </div>
+
+  <div class="card">
+    <h2>Recent scans</h2>
+    <div id="history" class="chips"><span class="note" style="margin:0">Nothing yet.</span></div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+// ===================== EDIT THESE =====================
+// Your Firebase web config (Firebase console -> Project settings -> Your apps).
+const firebaseConfig = {
+  apiKey: "AIzaSyANmsa7Gdat3z_2pdF27izZbHmQyos7_q0",
+  authDomain: "foodscanner-13eb5.firebaseapp.com",
+  databaseURL: "https://foodscanner-13eb5-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "foodscanner-13eb5",
+  storageBucket: "foodscanner-13eb5.firebasestorage.app",
+  messagingSenderId: "945917350957",
+  appId: "1:945917350957:web:a26998d0a6b471068c94a4",
+  measurementId: "G-851GL80MZY"
+};
+// Free key (instant): https://fdc.nal.usda.gov/api-key-signup.html  - DEMO_KEY allows only a few lookups per hour.
+const USDA_API_KEY = "DEMO_KEY";
+// ======================================================
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ---------- nutrition lookup (USDA FoodData Central, values are per 100 g) ----------
+function parseNutrients(list) {
+  const val = (n) => (typeof n.value === "number" ? n.value : n.amount);
+  const find = (test, unit) => {
+    const n = list.find((x) => test.test(x.nutrientName || x.name || "") && (!unit || (x.unitName || "").toUpperCase() === unit));
+    return n ? val(n) : null;
+  };
+  return {
+    kcal: find(/^energy/i, "KCAL"),
+    protein: find(/^protein/i),
+    fat: find(/total lipid|total fat/i),
+    carbs: find(/^carbohydrate/i),
+    fiber: find(/fiber, total dietary|dietary fiber/i),
+    sugar: find(/^sugars, total|^total sugars|^sugars/i),
+    sodium: find(/^sodium/i),
+  };
+}
+
+const nutritionCache = new Map();
+try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem("nutrition") || "{}"))) nutritionCache.set(k, v); } catch (e) {}
+function saveCache() { try { localStorage.setItem("nutrition", JSON.stringify(Object.fromEntries(nutritionCache))); } catch (e) {} }
+
+async function fetchNutrition(name) {
+  const key = name.toLowerCase().trim();
+  if (nutritionCache.has(key)) return nutritionCache.get(key);
+  const terms = [name, name.split(" ")[0]];
+  for (const term of [...new Set(terms)]) {
+    const url = "https://api.nal.usda.gov/fdc/v1/foods/search?" + new URLSearchParams({
+      query: term, pageSize: "5", dataType: "Foundation,SR Legacy", api_key: USDA_API_KEY });
+    const r = await fetch(url);
+    if (r.status === 429) throw new Error("USDA limit reached. Get a free key (see the top of the page code) or wait a while.");
+    if (!r.ok) throw new Error("USDA lookup failed (" + r.status + ").");
+    const data = await r.json();
+    const hit = (data.foods || []).find((f) => (f.foodNutrients || []).length);
+    if (hit) {
+      const out = { desc: hit.description, ...parseNutrients(hit.foodNutrients) };
+      nutritionCache.set(key, out); saveCache();
+      return out;
+    }
+  }
+  return null;
+}
+
+// ---------- rendering ----------
+let current = null;       // { scan, nutrition }
+const history = [];
+
+function macro(label, grams, color) {
+  if (grams == null) return "";
+  const w = Math.max(0, Math.min(100, grams));
+  return `<div class="macro"><div class="row"><span>${label}</span><strong>${fmt(grams)} g</strong></div>
+    <div class="track"><div class="fill" style="width:${w}%;background:${color}"></div></div></div>`;
+}
+const fmt = (n) => (Math.round(n * 10) / 10).toString();
+
+function render() {
+  const el = $("result");
+  if (!current) return;
+  const { scan, nutrition, error } = current;
+  const g = Math.max(1, Number($("grams")?.value) || 100);
+  const k = g / 100;
+  const scale = (v) => (v == null ? null : v * k);
+
+  const badge = scan.status === "H" ? '<span class="badge good">HEALTHY</span>'
+              : scan.status === "U" ? '<span class="badge bad">UNHEALTHY</span>' : "";
+  const conf = scan.conf != null ? `<div class="meta">Confidence ${esc(scan.conf)}%</div>` : "";
+
+  let nutHtml = "";
+  if (error) nutHtml = `<p class="err">${esc(error)}</p>`;
+  else if (!nutrition) nutHtml = `<p class="meta">No nutrition data found for this food.</p>`;
+  else {
+    nutHtml = `
+      <div class="grid">
+        <div class="mini"><span>Fibre</span><strong>${nutrition.fiber == null ? "-" : fmt(scale(nutrition.fiber)) + " g"}</strong></div>
+        <div class="mini"><span>Sugar</span><strong>${nutrition.sugar == null ? "-" : fmt(scale(nutrition.sugar)) + " g"}</strong></div>
+        <div class="mini"><span>Sodium</span><strong>${nutrition.sodium == null ? "-" : fmt(scale(nutrition.sodium)) + " mg"}</strong></div>
+      </div>
+      <p class="note">Source: USDA FoodData Central - ${esc(nutrition.desc)}. Bars show grams in the chosen portion.</p>`;
+  }
+
+  const macros = nutrition && !error
+    ? macro("Protein", scale(nutrition.protein), "var(--protein)") +
+      macro("Carbohydrates", scale(nutrition.carbs), "var(--carbs)") +
+      macro("Fat", scale(nutrition.fat), "var(--fat)")
+    : "";
+
+  const details = [["Origin", scan.origin], ["Contents", scan.contents], ["Ingredients", scan.ingr]]
+    .filter(([, v]) => v).map(([k2, v]) => `<dt>${k2}</dt><dd>${esc(v)}</dd>`).join("");
+
+  el.innerHTML = `
+    <div class="section">
+      <p class="step"><b>1</b> Name</p>
+      <h2 class="name">${esc(scan.name)}</h2>${badge}${conf}
+    </div>
+    <div class="section">
+      <p class="step"><b>2</b> Calories</p>
+      <div class="kcal">${nutrition && nutrition.kcal != null && !error ? Math.round(scale(nutrition.kcal)) : "-"}<small>kcal</small></div>
+      <label class="portion">Portion
+        <input id="grams" type="number" min="1" max="2000" value="${g}"> grams
+        <button class="ghost" data-g="100">100 g</button>
+        <button class="ghost" data-g="250">250 g</button>
+      </label>
+    </div>
+    <div class="section">
+      <p class="step"><b>3</b> Nutrition</p>
+      ${macros}${nutHtml}
+    </div>
+    ${details ? `<div class="section"><p class="step"><b>4</b> Details</p><dl>${details}</dl></div>` : ""}`;
+
+  $("grams").addEventListener("input", () => {
+    render();                                   // re-draws the card, so put the cursor back
+    const box = $("grams"); box.focus();
+    try { box.setSelectionRange(box.value.length, box.value.length); } catch (e) {}
+  });
+  el.querySelectorAll("button[data-g]").forEach((b) => b.addEventListener("click", () => { $("grams").value = b.dataset.g; render(); }));
+}
+
+function renderHistory() {
+  if (!history.length) return;
+  $("history").innerHTML = history.map((h, i) =>
+    `<button class="chip ${h.scan.status === "H" ? "good" : h.scan.status === "U" ? "bad" : ""}" data-i="${i}">${esc(h.scan.name)}</button>`).join("");
+  $("history").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { current = history[b.dataset.i]; render(); }));
+}
+
+async function show(scan) {
+  current = { scan, nutrition: null, error: null };
+  $("result").innerHTML = `<div class="empty">Looking up nutrition for <strong>${esc(scan.name)}</strong>...</div>`;
+  try { current.nutrition = await fetchNutrition(scan.name); }
+  catch (e) { current.error = e.message; }
+  const entry = current;
+  history.unshift(entry);
+  if (history.length > 10) history.pop();
+  render(); renderHistory();
+}
+
+// ---------- manual search ----------
+function search() {
+  const name = $("q").value.trim();
+  if (name) show({ name, status: "", origin: "", ingr: "", contents: "" });
+}
+$("go").addEventListener("click", search);
+$("q").addEventListener("keydown", (e) => { if (e.key === "Enter") search(); });
+
+// ---------- Firebase live connection ----------
+try {
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+  onValue(ref(db, ".info/connected"), (snap) => {
+    const on = snap.val() === true;
+    $("dot").className = "dot " + (on ? "on" : "off");
+    $("statusText").textContent = on ? "Live - connected to Firebase" : "Offline - reconnecting...";
+  });
+  let lastTs = null;
+  onValue(ref(db, "scan"), (snap) => {
+    const d = snap.val();
+    if (!d || !d.name || d.ts === lastTs) return;
+    lastTs = d.ts;
+    show({ name: d.name, status: d.status, conf: d.conf, origin: d.origin, ingr: d.ingr, contents: d.contents });
+  }, (err) => {
+    $("dot").className = "dot off";
+    $("statusText").textContent = "Cannot read database: " + err.message;
+  });
+} catch (e) {
+  $("dot").className = "dot off";
+  $("statusText").textContent = "Firebase error: " + e.message;
+}
+</script>
+</body>
+</html>
